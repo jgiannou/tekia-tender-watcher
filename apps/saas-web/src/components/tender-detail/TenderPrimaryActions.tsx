@@ -14,11 +14,18 @@ export type TenderPrimaryAction = {
   onClick: () => void;
 };
 
+export type TenderDossierEntry = {
+  count: number;
+  onClick: () => void;
+};
+
 type TenderPrimaryActionsProps = {
   busy?: boolean;
   primaryAction?: TenderPrimaryAction | null;
   /** Low-frequency action kept out of the primary row (e.g. late Outreach). */
   overflowAction?: TenderPrimaryAction | null;
+  /** Compact dossier opener — only when a workspace exists. */
+  dossierEntry?: TenderDossierEntry | null;
   secondaryPdf?: {
     label: string;
     onClick?: () => void;
@@ -37,6 +44,7 @@ export const TenderPrimaryActions = ({
   busy,
   primaryAction,
   overflowAction,
+  dossierEntry,
   secondaryPdf,
   following,
   onUnfollow,
@@ -74,6 +82,26 @@ export const TenderPrimaryActions = ({
         onClick={secondaryPdf.onClick}
       >
         {secondaryPdf.label}
+      </Button>
+    ) : null}
+
+    {dossierEntry ? (
+      <Button
+        variant="outline"
+        disabled={busy}
+        onClick={dossierEntry.onClick}
+        aria-label={
+          dossierEntry.count > 0
+            ? `Φάκελος, ${dossierEntry.count} έγγραφα`
+            : "Φάκελος"
+        }
+      >
+        Φάκελος
+        {dossierEntry.count > 0 ? (
+          <span className="ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full bg-muted px-1.5 text-xs font-medium tabular-nums text-foreground">
+            {dossierEntry.count}
+          </span>
+        ) : null}
       </Button>
     ) : null}
 

@@ -1,13 +1,7 @@
 import { Link } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { ParticipationChecklist } from "@/lib/api";
 
 type TenderPreparationCardProps = {
@@ -34,14 +28,10 @@ export const TenderPreparationCard = ({
       <Card className="border-border/70">
         <CardHeader className="pb-3">
           <CardTitle className="text-base">Προετοιμασία φακέλου</CardTitle>
-          <CardDescription>
-            Η επίσημη πρόσκληση δεν έχει δημοσιευθεί ακόμη. Μπορείτε προαιρετικά να
-            προετοιμάσετε εταιρικά έγγραφα.
-          </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-2">
           <Button size="sm" variant="outline" asChild>
-            <Link to="/app/documents">Άνοιγμα Αρχείου Εταιρείας</Link>
+            <Link to="/app/documents">Αρχείο Εταιρείας</Link>
           </Button>
           {showStartPreparation && onStartPreparation ? (
             <Button
@@ -63,13 +53,7 @@ export const TenderPreparationCard = ({
   return (
     <Card className="border-border/70">
       <CardHeader className="pb-3">
-        <CardTitle className="text-base">
-          Έλεγχος δικαιολογητικών συμμετοχής
-        </CardTitle>
-        <CardDescription>
-          Εντοπίστε τα δικαιολογητικά που ζητά η προκήρυξη και ελέγξτε ποια έχετε ήδη
-          αποθηκεύσει.
-        </CardDescription>
+        <CardTitle className="text-base">Δικαιολογητικά συμμετοχής</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
         {!checklist.readable ? (

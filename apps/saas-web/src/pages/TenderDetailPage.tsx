@@ -1,11 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useSessionContext } from "@/auth/SessionProvider";
 import { CompanyDocumentPicker } from "@/components/CompanyDocumentPicker";
 import { CreateTenderDriveFolderDialog } from "@/components/CreateTenderDriveFolderDialog";
-import { IconAction } from "@/components/IconAction";
 import { PdfPreviewModal } from "@/components/PdfPreviewModal";
 import { EmptyState, ErrorState, PageSkeleton } from "@/components/states";
 import { OfficialTimeline } from "@/components/tender-detail/OfficialTimeline";
@@ -15,15 +13,15 @@ import {
   formatDateTime,
   formatMoney,
   tenderKindLabel,
-  waitingStatusLabel,
 } from "@/components/tender-detail/format";
+import { TenderDossierSheet } from "@/components/tender-detail/TenderDossierSheet";
 import { TenderHeader } from "@/components/tender-detail/TenderHeader";
 import { TenderNextActionCard } from "@/components/tender-detail/TenderNextActionCard";
 import { TenderPreparationCard } from "@/components/tender-detail/TenderPreparationCard";
 import { TenderRelevanceCard } from "@/components/tender-detail/TenderRelevanceCard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -61,6 +59,8 @@ const formatDateTimeLocalValue = (date = new Date()) => {
 
 const OUTREACH_METHODS = ["EMAIL", "PHONE", "PORTAL", "PHYSICAL", "OTHER"] as const;
 const SUBMISSION_METHODS = ["PORTAL", "EMAIL", "PHYSICAL", "OTHER"] as const;
+/** Flat dossier adds land in backend section «Τελική Υποβολή». */
+const DOSSIER_ADD_SECTION = "07";
 
 export const TenderDetailPage = () => {
   const { activeOrganization } = useSessionContext();
@@ -81,6 +81,9 @@ export const TenderDetailPage = () => {
   const [pdfOpen, setPdfOpen] = useState(false);
   const [outreachOpen, setOutreachOpen] = useState(false);
   const [submissionOpen, setSubmissionOpen] = useState(false);
+  const [resultDialogOpen, setResultDialogOpen] = useState(false);
+  const [dossierOpen, setDossierOpen] = useState(false);
+  const [dossierPickerOpen, setDossierPickerOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const [outreachMethod, setOutreachMethod] = useState<string>("EMAIL");
@@ -108,7 +111,6 @@ export const TenderDetailPage = () => {
   const [submissionDocs, setSubmissionDocs] = useState<VaultDocument[]>([]);
   const [submissionPickerOpen, setSubmissionPickerOpen] = useState(false);
 
-  const [workspaceSection, setWorkspaceSection] = useState<string | null>(null);
   const [checklist, setChecklist] = useState<ParticipationChecklist | null>(null);
   const [priceMemory, setPriceMemory] = useState<PriceMemory | null>(null);
   const [diavgeia, setDiavgeia] = useState<DiavgeiaLink | null>(null);
@@ -225,12 +227,18 @@ export const TenderDetailPage = () => {
   const following = Boolean(workflow?.organizationTender?.following);
   const relatedProcs =
     workflow?.relatedActs.filter((a) => a.targetTender.recordType === "PROC") ?? [];
-  const relatedAwards =
-    workflow?.relatedActs.filter((a) => a.targetTender.recordType === "AWRD") ?? [];
   const nextActionCode = workflow?.nextAction.code;
   const outreach = workflow?.outreach ?? null;
   const hasOutreach = Boolean(outreach?.sentAt);
   const isSubmitted = workflow?.organizationTender?.pipelineStage === "SUBMITTED";
+  const submissionResultRaw = workflow?.latestSubmission?.result ?? null;
+  const submissionResult =
+    submissionResultRaw === "WON" || submissionResultRaw === "LOST"
+      ? submissionResultRaw
+      : null;
+  const resultPending = Boolean(
+    workflow?.latestSubmission && !submissionResult,
+  );
   const kind = tenderKindLabel(item?.recordType ?? recordType);
   useEffect(() => {
     setViewingFollowedTender(following);
@@ -278,12 +286,6 @@ export const TenderDetailPage = () => {
 
   const handleConfirmResult = async (result: "WON" | "LOST") => {
     if (!activeOrganization || !workflow?.latestSubmission?.id) return;
-    const confirmed = window.confirm(
-      result === "WON"
-        ? "Να επιβεβαιωθεί επιτυχία (WON); Η παρακολούθηση θα σταματήσει."
-        : "Να επιβεβαιωθεί ανεπιτυχές αποτέλεσμα (LOST); Η παρακολούθηση θα σταματήσει.",
-    );
-    if (!confirmed) return;
     setBusy(true);
     try {
       await saasApi.confirmSubmissionResult(
@@ -296,6 +298,7 @@ export const TenderDetailPage = () => {
           ? "Καταχωρήθηκε επιτυχία. Η παρακολούθηση ολοκληρώθηκε."
           : "Καταχωρήθηκε ανεπιτυχές αποτέλεσμα. Η παρακολούθηση ολοκληρώθηκε.",
       );
+      setResultDialogOpen(false);
       await load();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Αποτυχία καταχώρησης αποτελέσματος");
@@ -555,6 +558,36 @@ export const TenderDetailPage = () => {
     }
   };
 
+  const dossierDocumentsFromWorkspace = () => {
+    if (!workspace?.sections.length) return [] as VaultDocument[];
+    const map = new Map<string, VaultDocument>();
+    for (const section of workspace.sections) {
+      for (const doc of section.documents) {
+        if (map.has(doc.documentId)) continue;
+        map.set(doc.documentId, {
+          id: doc.documentId,
+          folderId: "",
+          name: doc.name,
+          mimeType: null,
+          status: doc.status,
+          version: doc.version ?? 1,
+          notes: null,
+          source: "USER_UPLOAD",
+          issueDate: null,
+          expiryDate: doc.expiryDate,
+          createdAt: "",
+        });
+      }
+    }
+    return [...map.values()];
+  };
+
+  const handleOpenSubmission = () => {
+    setSubmissionDocs(dossierDocumentsFromWorkspace());
+    setSubmissionAt(formatDateTimeLocalValue());
+    setSubmissionOpen(true);
+  };
+
   const handleSubmission = async () => {
     if (!activeOrganization || !tenderId) return;
     setBusy(true);
@@ -579,22 +612,22 @@ export const TenderDetailPage = () => {
   };
 
   const handleAddWorkspaceDocuments = async (documents: VaultDocument[]) => {
-    if (!activeOrganization || !tenderId || !workspaceSection) return;
+    if (!activeOrganization || !tenderId) return;
     try {
       const result = await saasApi.addWorkspaceDocuments(
         activeOrganization.id,
         tenderId,
         {
           documentIds: documents.map((doc) => doc.id),
-          section: workspaceSection,
+          section: DOSSIER_ADD_SECTION,
         },
       );
       setWorkspace(result);
-      toast.success("Τα έγγραφα συνδέθηκαν στον φάκελο υποβολής.");
+      toast.success("Τα έγγραφα συνδέθηκαν στον φάκελο.");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Αποτυχία σύνδεσης");
     } finally {
-      setWorkspaceSection(null);
+      setDossierPickerOpen(false);
     }
   };
 
@@ -642,19 +675,6 @@ export const TenderDetailPage = () => {
 
   const matchMeta = opportunity?.matchMeta;
   const relatedProcCount = relatedProcs.length;
-  const relatedAwardCount = relatedAwards.length;
-  const monitoringActive = Boolean(
-    workflow?.organizationTender?.monitoringActive,
-  );
-  const waitingLabel = waitingStatusLabel({
-    following,
-    hasOutreach,
-    hasSubmission: Boolean(workflow?.latestSubmission),
-    relatedProcCount,
-    relatedAwardCount,
-    recordType: item.recordType,
-    nextActionCode,
-  });
   const hasRelatedProc =
     item.recordType === "PROC" || relatedProcCount > 0;
   const canPrepareOutreach = item.recordType === "REQ" && !hasOutreach;
@@ -684,8 +704,14 @@ export const TenderDetailPage = () => {
     }
     if (nextActionCode === "RECORD_SUBMISSION") {
       return {
-        label: "Καταγραφή Υποβολής",
-        onClick: () => setSubmissionOpen(true),
+        label: "Καταγραφή υποβολής",
+        onClick: handleOpenSubmission,
+      };
+    }
+    if (resultPending) {
+      return {
+        label: "Καταγραφή αποτελέσματος",
+        onClick: () => setResultDialogOpen(true),
       };
     }
     // Once a related PROC exists, preparation is the operating priority (not Outreach).
@@ -708,36 +734,59 @@ export const TenderDetailPage = () => {
     return null;
   })();
 
-  const overflowAction =
-    canPrepareOutreach &&
-    primaryAction?.label !== "Καταγραφή Εκδήλωσης Ενδιαφέροντος"
-      ? {
-          label: "Καταγραφή Εκδήλωσης Ενδιαφέροντος",
-          onClick: () => void handleOpenOutreach(),
-        }
-      : null;
+  const overflowAction = (() => {
+    if (
+      canPrepareOutreach &&
+      primaryAction?.label !== "Καταγραφή Εκδήλωσης Ενδιαφέροντος"
+    ) {
+      return {
+        label: "Καταγραφή Εκδήλωσης Ενδιαφέροντος",
+        onClick: () => void handleOpenOutreach(),
+      };
+    }
+    if (isSubmitted && resultPending) {
+      return {
+        label: "Καταγραφή νέας υποβολής",
+        onClick: handleOpenSubmission,
+      };
+    }
+    return null;
+  })();
 
   const nextActionLabel = waitingForRelatedProc
-    ? "Αναμένεται η δημοσίευση σχετικής πρόσκλησης."
+    ? "Αναμονή σχετικής πρόσκλησης"
     : (workflow?.nextAction.label ??
-      (following
-        ? "Παρακολουθούμε εξελίξεις στο ΚΗΜΔΗΣ."
-        : "Προσθέστε στην παρακολούθηση για να ενημερώνεστε."));
+      (following ? "Παρακολούθηση ενεργή" : "Προσθήκη στην παρακολούθηση"));
 
-  const nextActionDescription = waitingForRelatedProc
-    ? "Παρακολουθούμε το ΚΗΜΔΗΣ για σχετική επίσημη πρόσκληση."
-    : workflow?.nextAction.description;
+  const nextStripAction =
+    primaryAction &&
+    (primaryAction.label === "Καταγραφή υποβολής" ||
+      primaryAction.label === "Καταγραφή αποτελέσματος")
+      ? primaryAction
+      : null;
 
-  const sourceLabel = item.adam.startsWith("TED:")
-    ? "TED"
-    : item.adam.startsWith("DIAVGEIA:")
-      ? "Διαύγεια"
-      : "ΚΗΜΔΗΣ";
+  const dossierFlatDocs =
+    workspace?.sections.flatMap((section) => section.documents) ?? [];
+  const dossierEntry = workspace?.workspace
+    ? {
+        count: workspace.documentCount ?? dossierFlatDocs.length,
+        onClick: () => setDossierOpen(true),
+      }
+    : null;
+
   const publicUrlLabel = item.adam.startsWith("TED:")
     ? "Άνοιγμα στο TED"
     : item.adam.startsWith("DIAVGEIA:")
       ? "Άνοιγμα στη Διαύγεια"
       : "Άνοιγμα στο ΚΗΜΔΗΣ";
+
+  const regionLabel = formatRegion(item.nutsCode);
+  const hasCompactFacts = Boolean(
+    item.contractTypeLabel ||
+      regionLabel ||
+      item.cpvs?.length ||
+      item.awardAmount != null,
+  );
   const secondaryPdf =
     item.adam.startsWith("TED:") || item.adam.startsWith("DIAVGEIA:")
       ? item.officialPdfUrl || item.publicKimdisUrl
@@ -780,21 +829,18 @@ export const TenderDetailPage = () => {
         submissionDate={item.submissionDate}
         signedDate={item.signedDate}
         finalSubmissionDate={item.finalSubmissionDate}
-        contractTypeLabel={item.contractTypeLabel}
-        regionLabel={formatRegion(item.nutsCode)}
-        sourceLabel={sourceLabel}
         publicUrl={item.publicKimdisUrl}
         publicUrlLabel={publicUrlLabel}
         following={following}
-        waitingLabel={waitingLabel}
-        hasOutreach={hasOutreach}
         invitationIssued={invitationIssued}
         relatedProcAdam={relatedProcAdam}
         diavgeiaAda={diavgeia?.ada ?? null}
         diavgeiaUrl={diavgeia?.url ?? null}
+        submissionResult={submissionResult}
         busy={busy}
         primaryAction={primaryAction}
         overflowAction={overflowAction}
+        dossierEntry={dossierEntry}
         secondaryPdf={secondaryPdf}
         onBack={() => navigate(-1)}
         onUnfollow={following ? () => void handleUnfollow() : undefined}
@@ -810,12 +856,8 @@ export const TenderDetailPage = () => {
       {following || workflow?.nextAction ? (
         <TenderNextActionCard
           label={nextActionLabel}
-          description={nextActionDescription}
-          monitoringActive={monitoringActive}
-          hasOutreach={hasOutreach}
-          // Header already owns the primary Outreach CTA — avoid duplicating it here.
-          contextualAction={null}
           busy={busy}
+          contextualAction={nextStripAction}
         />
       ) : null}
 
@@ -826,11 +868,10 @@ export const TenderDetailPage = () => {
             expectedLabel={
               following && expected
                 ? expected.code === "PROC"
-                  ? "Σχετική πρόσκληση / PROC"
+                  ? "Σχετική πρόσκληση"
                   : expected.label
                 : null
             }
-            expectedDescription={following ? expected?.description : null}
             relatedNeedsReview={relatedNeedsReview}
             busy={busy}
             onConfirmRelated={(linkId) => void handleConfirmRelatedAct(linkId)}
@@ -856,9 +897,6 @@ export const TenderDetailPage = () => {
             <Card className="border-border/70">
               <CardHeader className="pb-3">
                 <CardTitle className="text-base">Σχετική πρόσκληση</CardTitle>
-                <CardDescription>
-                  Επίσημη πρόσκληση που συνδέθηκε με αυτό το αίτημα.
-                </CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
                 {relatedProcs.map((link) => {
@@ -922,31 +960,13 @@ export const TenderDetailPage = () => {
             busy={busy}
           />
 
-          {following && priceMemory ? (
+          {following && priceMemory && priceMemory.samples.length > 0 ? (
             <Card className="border-border/70">
               <CardHeader className="pb-3">
                 <CardTitle className="text-base">Ιστορικό τιμών</CardTitle>
-                <CardDescription>
-                  Δείτε προηγούμενες τιμές για να προετοιμάσετε την προσφορά σας
-                  {priceMemory.cpv ? ` · ${priceMemory.cpv}` : ""}
-                  {priceMemory.regionCode ? ` · ${priceMemory.regionCode}` : ""}.
-                </CardDescription>
               </CardHeader>
               <CardContent className="space-y-2 text-sm">
-                {priceMemory.note ? (
-                  <p className="text-muted-foreground">{priceMemory.note}</p>
-                ) : null}
-                {priceMemory.coverage?.descriptionEl ? (
-                  <p className="text-xs text-muted-foreground">
-                    {priceMemory.coverage.descriptionEl}
-                  </p>
-                ) : null}
-                {priceMemory.samples.length === 0 ? (
-                  <p className="text-muted-foreground">
-                    Δεν υπάρχουν ακόμη αποτελέσματα ανάθεσης για αυτό το ζεύγος.
-                  </p>
-                ) : (
-                  priceMemory.samples.map((sample) => (
+                {priceMemory.samples.map((sample) => (
                     <div
                       key={sample.referenceNumber}
                       className="rounded-md border border-border/60 bg-muted/10 px-3 py-2"
@@ -967,96 +987,7 @@ export const TenderDetailPage = () => {
                         ) : null}
                       </div>
                     </div>
-                  ))
-                )}
-              </CardContent>
-            </Card>
-          ) : null}
-
-          {following ? (
-            <Card className="border-border/70">
-              <CardHeader className="pb-3">
-                <CardTitle className="text-base">Κατάσταση συμμετοχής</CardTitle>
-                <CardDescription>
-                  Συνοπτική εικόνα των καταγεγραμμένων ενεργειών σας.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-3 text-sm">
-                <div className="grid gap-2 sm:grid-cols-2">
-                  <div>
-                    <span className="text-muted-foreground">Στάδιο: </span>
-                    {workflow?.stageLabel}
-                  </div>
-                  <div>
-                    <span className="text-muted-foreground">
-                      {workflow?.priorityMonitoring?.active
-                        ? "Παρακολούθηση Προτεραιότητας: "
-                        : "Παρακολούθηση: "}
-                    </span>
-                    {workflow?.priorityMonitoring?.active
-                      ? "Ενεργή · Έλεγχος υψηλής συχνότητας"
-                      : monitoringActive
-                        ? "Ενεργή"
-                        : "Ανενεργή"}
-                  </div>
-                  {workflow?.priorityMonitoring?.active &&
-                  workflow.priorityMonitoring.lastCheckAt ? (
-                    <div>
-                      <span className="text-muted-foreground">Τελευταίος έλεγχος: </span>
-                      {formatDateTime(workflow.priorityMonitoring.lastCheckAt)}
-                    </div>
-                  ) : null}
-                  <div>
-                    <span className="text-muted-foreground">
-                      Εκδήλωση ενδιαφέροντος:{" "}
-                    </span>
-                    {hasOutreach ? formatDate(outreach?.sentAt) : "Δεν έχει καταγραφεί"}
-                  </div>
-                  <div>
-                    <span className="text-muted-foreground">Υποβολή: </span>
-                    {workflow?.latestSubmission
-                      ? `${formatDateTime(workflow.latestSubmission.submittedAt)} · ${submissionMethodLabel(workflow.latestSubmission.submissionMethod)}${workflow.latestSubmission.externalReference ? ` · ${workflow.latestSubmission.externalReference}` : ""}`
-                      : "Δεν έχει καταγραφεί"}
-                  </div>
-                </div>
-                {workflow?.latestSubmission ? (
-                  <div className="flex flex-wrap items-center gap-2 rounded-md border border-border/60 px-3 py-2">
-                    <span className="text-sm text-muted-foreground">Αποτέλεσμα:</span>
-                    {workflow.latestSubmission.result === "WON" ? (
-                      <Badge variant="success">Επιτυχία</Badge>
-                    ) : workflow.latestSubmission.result === "LOST" ? (
-                      <Badge variant="destructive">Ανεπιτυχές</Badge>
-                    ) : (
-                      <>
-                        <Badge variant="outline">Εκκρεμεί</Badge>
-                        <Button
-                          size="sm"
-                          disabled={busy}
-                          onClick={() => void handleConfirmResult("WON")}
-                        >
-                          Επιτυχία
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={busy}
-                          onClick={() => void handleConfirmResult("LOST")}
-                        >
-                          Ανεπιτυχές
-                        </Button>
-                      </>
-                    )}
-                  </div>
-                ) : null}
-                {following && isSubmitted ? (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => setSubmissionOpen(true)}
-                  >
-                    Καταγραφή νέας υποβολής
-                  </Button>
-                ) : null}
+                  ))}
               </CardContent>
             </Card>
           ) : null}
@@ -1065,10 +996,10 @@ export const TenderDetailPage = () => {
             <Card className="border-border/70">
               <CardHeader className="pb-3">
                 <CardTitle className="text-base">Εκδήλωση Ενδιαφέροντος</CardTitle>
-                <CardDescription>
+                <p className="text-sm text-muted-foreground">
                   {formatDateTime(outreach?.sentAt)} ·{" "}
                   {outreachMethodLabel(outreach?.method)}
-                </CardDescription>
+                </p>
               </CardHeader>
               <CardContent className="space-y-2 text-sm">
                 <div>
@@ -1109,112 +1040,43 @@ export const TenderDetailPage = () => {
             </Card>
           ) : null}
 
-          {workspace?.workspace ? (
-            <Card className="border-border/70">
-              <CardHeader className="pb-3">
-                <CardTitle className="text-base">Φάκελος υποβολής</CardTitle>
-                <CardDescription>
-                  {workspace.documentCount} συνδεδεμένα έγγραφα εταιρείας — χωρίς
-                  επαναφόρτωση.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                {workspace.sections.map((section) => (
-                  <div
-                    key={section.id}
-                    className="rounded-md border border-border/60 bg-muted/10 px-3 py-3"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="text-sm font-medium">
-                        {section.id} — {section.label}
-                      </div>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => setWorkspaceSection(section.id)}
-                      >
-                        Προσθήκη από Έγγραφα Εταιρείας
-                      </Button>
-                    </div>
-                    {section.documents.length ? (
-                      <ul className="mt-2 space-y-1">
-                        {section.documents.map((doc) => (
-                          <li
-                            key={doc.id}
-                            className="flex items-center justify-between gap-2 text-sm"
-                          >
-                            <span className="flex min-w-0 items-center gap-2">
-                              <Badge variant="outline">v{doc.version ?? 1}</Badge>
-                              <span className="truncate">{doc.name}</span>
-                            </span>
-                            <IconAction
-                              label={`Αφαίρεση ${doc.name}`}
-                              onClick={() => void handleRemoveWorkspaceDocument(doc.id)}
-                            >
-                              <Trash2 />
-                            </IconAction>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p className="mt-2 text-xs text-muted-foreground">
-                        Κανένα έγγραφο σε αυτή την ενότητα.
-                      </p>
-                    )}
-                  </div>
-                ))}
-              </CardContent>
-            </Card>
-          ) : null}
         </div>
 
         <div className="space-y-4">
           <TenderRelevanceCard matchMeta={matchMeta ?? null} />
 
-          <Card className="border-border/70">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-base">Επίσημη πηγή</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2 text-sm">
-              <div>Τύπος: {item.recordType}</div>
-              <div className="font-mono text-xs">{item.adam}</div>
-              <div className="font-medium tabular-nums">
-                {item.adam.startsWith("TED:")
-                  ? "Εκτιμώμενη αξία"
-                  : "Αξία χωρίς ΦΠΑ"}
-                : {formatMoney(item.budgetWithoutVat)}
-              </div>
-              {item.awardAmount != null ? (
-                <div className="text-sm font-medium tabular-nums">
-                  Ποσό ανάθεσης: {formatMoney(item.awardAmount)}
-                </div>
-              ) : null}
-              <div>Καταχώριση: {formatDate(item.submissionDate || item.signedDate)}</div>
-              {item.finalSubmissionDate ? (
-                <div>Προθεσμία υποβολής: {formatDate(item.finalSubmissionDate)}</div>
-              ) : null}
-              {item.contractTypeLabel ? (
-                <div>Είδος: {item.contractTypeLabel}</div>
-              ) : null}
-              {formatRegion(item.nutsCode) ? (
-                <div>{formatRegion(item.nutsCode)}</div>
-              ) : null}
-              {item.cpvs?.length ? (
-                <div className="flex flex-wrap gap-1 pt-1">
-                  {item.cpvs.slice(0, 6).map((code) => (
-                    <Badge
-                      key={code}
-                      variant="outline"
-                      className="max-w-full truncate font-normal"
-                      title={formatCpvBadge(code)}
-                    >
-                      {formatCpvBadge(code)}
-                    </Badge>
-                  ))}
-                </div>
-              ) : null}
-            </CardContent>
-          </Card>
+          {hasCompactFacts ? (
+            <Card className="border-border/70">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-base">Στοιχεία</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2 text-sm">
+                {item.contractTypeLabel ? (
+                  <div>{item.contractTypeLabel}</div>
+                ) : null}
+                {regionLabel ? <div>{regionLabel}</div> : null}
+                {item.awardAmount != null ? (
+                  <div className="font-medium tabular-nums">
+                    Ανάθεση: {formatMoney(item.awardAmount)}
+                  </div>
+                ) : null}
+                {item.cpvs?.length ? (
+                  <div className="flex flex-wrap gap-1 pt-1">
+                    {item.cpvs.slice(0, 6).map((code) => (
+                      <Badge
+                        key={code}
+                        variant="outline"
+                        className="max-w-full truncate font-normal"
+                        title={formatCpvBadge(code)}
+                      >
+                        {formatCpvBadge(code)}
+                      </Badge>
+                    ))}
+                  </div>
+                ) : null}
+              </CardContent>
+            </Card>
+          ) : null}
         </div>
       </div>
 
@@ -1469,12 +1331,7 @@ export const TenderDetailPage = () => {
       <Dialog open={submissionOpen} onOpenChange={setSubmissionOpen}>
         <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Καταγραφή Υποβολής</DialogTitle>
-            <DialogDescription>
-              Καταγράψτε μια υποβολή που πραγματοποιήθηκε μέσω του επίσημου καναλιού της
-              διαδικασίας (π.χ. ΕΣΗΔΗΣ/ΚΗΜΔΗΣ). Το ARC Tenders δεν πραγματοποιεί την επίσημη
-              υποβολή· η παρακολούθηση αποτελέσματος παραμένει ενεργή.
-            </DialogDescription>
+            <DialogTitle>Καταγραφή υποβολής</DialogTitle>
           </DialogHeader>
           <div className="space-y-3">
             <div className="space-y-2">
@@ -1518,7 +1375,7 @@ export const TenderDetailPage = () => {
               />
             </div>
             <div className="space-y-2">
-              <Label>Τελικά έγγραφα</Label>
+              <Label>Έγγραφα</Label>
               {submissionDocs.length ? (
                 <ul className="space-y-1 text-sm">
                   {submissionDocs.map((doc) => (
@@ -1536,17 +1393,13 @@ export const TenderDetailPage = () => {
                     </li>
                   ))}
                 </ul>
-              ) : (
-                <p className="text-xs text-muted-foreground">
-                  Καταγράφεται η ακριβής έκδοση κάθε εγγράφου που υποβλήθηκε.
-                </p>
-              )}
+              ) : null}
               <Button
                 size="sm"
                 variant="outline"
                 onClick={() => setSubmissionPickerOpen(true)}
               >
-                Επιλογή από Έγγραφα Εταιρείας
+                {submissionDocs.length ? "Προσθήκη" : "Από φάκελο / Έγγραφα"}
               </Button>
             </div>
             <div className="space-y-2">
@@ -1562,12 +1415,54 @@ export const TenderDetailPage = () => {
                 Ακύρωση
               </Button>
               <Button disabled={busy} onClick={() => void handleSubmission()}>
-                Καταχώρηση υποβολής
+                Καταχώρηση
               </Button>
             </div>
           </div>
         </DialogContent>
       </Dialog>
+
+      <Dialog
+        open={resultDialogOpen}
+        onOpenChange={setResultDialogOpen}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Καταγραφή αποτελέσματος</DialogTitle>
+          </DialogHeader>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button variant="ghost" onClick={() => setResultDialogOpen(false)}>
+              Ακύρωση
+            </Button>
+            <Button
+              variant="outline"
+              disabled={busy}
+              onClick={() => void handleConfirmResult("LOST")}
+            >
+              Ανεπιτυχές
+            </Button>
+            <Button
+              disabled={busy}
+              onClick={() => void handleConfirmResult("WON")}
+            >
+              Επιτυχία
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <TenderDossierSheet
+        open={dossierOpen}
+        onOpenChange={setDossierOpen}
+        documents={dossierFlatDocs.map((doc) => ({
+          id: doc.id,
+          name: doc.name,
+          version: doc.version,
+        }))}
+        busy={busy}
+        onAdd={() => setDossierPickerOpen(true)}
+        onRemove={(refId) => void handleRemoveWorkspaceDocument(refId)}
+      />
 
       <CompanyDocumentPicker
         open={outreachPickerOpen}
@@ -1596,8 +1491,8 @@ export const TenderDetailPage = () => {
       />
 
       <CompanyDocumentPicker
-        open={Boolean(workspaceSection)}
-        onOpenChange={(open) => !open && setWorkspaceSection(null)}
+        open={dossierPickerOpen}
+        onOpenChange={setDossierPickerOpen}
         multiple
         onSelectMany={(documents) => void handleAddWorkspaceDocuments(documents)}
       />

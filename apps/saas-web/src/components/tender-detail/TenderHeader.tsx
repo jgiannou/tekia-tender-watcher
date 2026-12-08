@@ -4,6 +4,7 @@ import { formatDate, formatMoney } from "./format";
 import { TenderStatusBar } from "./TenderStatusBar";
 import {
   TenderPrimaryActions,
+  type TenderDossierEntry,
   type TenderPrimaryAction,
 } from "./TenderPrimaryActions";
 
@@ -11,7 +12,7 @@ type TenderHeaderProps = {
   recordType: string;
   title: string | null;
   authority: string | null;
-  /** KIMDIS «Περιληπτική περιγραφή» (objectDetails.shortDescription). */
+  /** KIMDIS short description — shown as plain body text, no section label. */
   summaryDescription?: string | null;
   adam: string;
   budgetWithoutVat: number | null;
@@ -19,21 +20,19 @@ type TenderHeaderProps = {
   submissionDate?: string | null;
   signedDate?: string | null;
   finalSubmissionDate?: string | null;
-  contractTypeLabel?: string | null;
-  regionLabel?: string | null;
-  sourceLabel?: string;
   publicUrl?: string | null;
   publicUrlLabel?: string;
   following: boolean;
-  waitingLabel?: string | null;
-  hasOutreach?: boolean;
   invitationIssued?: boolean;
   relatedProcAdam?: string | null;
   diavgeiaAda?: string | null;
   diavgeiaUrl?: string | null;
+  /** Terminal submission outcome for status chips. */
+  submissionResult?: "WON" | "LOST" | null;
   busy?: boolean;
   primaryAction?: TenderPrimaryAction | null;
   overflowAction?: TenderPrimaryAction | null;
+  dossierEntry?: TenderDossierEntry | null;
   secondaryPdf?: {
     label: string;
     onClick?: () => void;
@@ -59,21 +58,18 @@ export const TenderHeader = ({
   submissionDate,
   signedDate,
   finalSubmissionDate,
-  contractTypeLabel,
-  regionLabel,
-  sourceLabel,
   publicUrl,
   publicUrlLabel,
   following,
-  waitingLabel,
-  hasOutreach,
   invitationIssued,
   relatedProcAdam,
   diavgeiaAda,
   diavgeiaUrl,
+  submissionResult,
   busy,
   primaryAction,
   overflowAction,
+  dossierEntry,
   secondaryPdf,
   onBack,
   onUnfollow,
@@ -88,17 +84,15 @@ export const TenderHeader = ({
       ? adam
       : `ΑΔΑΜ ${adam}`;
 
+  const datePart = finalSubmissionDate
+    ? `Προθεσμία ${formatDate(finalSubmissionDate)}`
+    : formatDate(submissionDate || signedDate);
+
   const metaParts = [
     `${formatMoney(budgetWithoutVat)} ${budgetLabel}`,
-    formatDate(submissionDate || signedDate),
+    datePart,
     adamDisplay,
-  ];
-  if (finalSubmissionDate) {
-    metaParts.push(`Προθεσμία ${formatDate(finalSubmissionDate)}`);
-  }
-  if (contractTypeLabel) metaParts.push(contractTypeLabel);
-  if (regionLabel) metaParts.push(regionLabel);
-  if (sourceLabel) metaParts.push(`Πηγή: ${sourceLabel}`);
+  ].filter(Boolean);
 
   return (
     <div className="space-y-4">
@@ -114,14 +108,12 @@ export const TenderHeader = ({
 
       <TenderStatusBar
         recordType={recordType}
-        referenceNumber={adam}
         following={following}
-        waitingLabel={waitingLabel}
-        hasOutreach={hasOutreach}
         invitationIssued={invitationIssued}
         relatedProcAdam={relatedProcAdam}
         diavgeiaAda={diavgeiaAda}
         diavgeiaUrl={diavgeiaUrl}
+        submissionResult={submissionResult}
       />
 
       <div className="space-y-2">
@@ -130,14 +122,9 @@ export const TenderHeader = ({
         </h1>
         <p className="text-sm text-muted-foreground">{authority || "—"}</p>
         {summaryDescription?.trim() ? (
-          <div className="max-w-3xl space-y-1 pt-1">
-            <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-              Περιληπτική περιγραφή
-            </p>
-            <p className="whitespace-pre-line text-sm leading-relaxed text-foreground/90">
-              {summaryDescription.trim()}
-            </p>
-          </div>
+          <p className="max-w-3xl whitespace-pre-line text-sm leading-relaxed text-foreground/90">
+            {summaryDescription.trim()}
+          </p>
         ) : null}
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
           {metaParts.map((part, index) => (
@@ -151,7 +138,7 @@ export const TenderHeader = ({
                 className={
                   index === 0
                     ? "font-medium tabular-nums text-foreground"
-                    : index === 2
+                    : index === metaParts.length - 1
                       ? "font-mono text-xs"
                       : undefined
                 }
@@ -182,6 +169,7 @@ export const TenderHeader = ({
         busy={busy}
         primaryAction={primaryAction}
         overflowAction={overflowAction}
+        dossierEntry={dossierEntry}
         secondaryPdf={secondaryPdf}
         following={following}
         onUnfollow={onUnfollow}

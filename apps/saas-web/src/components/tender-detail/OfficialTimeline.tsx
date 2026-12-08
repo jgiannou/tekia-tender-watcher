@@ -9,7 +9,6 @@ import { formatDateTime } from "./format";
 type OfficialTimelineProps = {
   entries: TenderWorkflow["timeline"];
   expectedLabel?: string | null;
-  expectedDescription?: string | null;
   relatedNeedsReview?: Array<{
     id: string;
     confidence: string;
@@ -27,7 +26,6 @@ type OfficialTimelineProps = {
 export const OfficialTimeline = ({
   entries,
   expectedLabel,
-  expectedDescription,
   relatedNeedsReview = [],
   busy,
   onConfirmRelated,
@@ -40,15 +38,13 @@ export const OfficialTimeline = ({
       <CardHeader className="pb-3">
         <CardTitle className="text-base">Επίσημη πορεία</CardTitle>
       </CardHeader>
-      <CardContent className="space-y-5">
+      <CardContent className="space-y-4">
         {official.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            Δεν υπάρχουν ακόμη επίσημες δημοσιεύσεις στο νήμα.
-          </p>
+          <p className="text-sm text-muted-foreground">—</p>
         ) : (
           <ul className="space-y-0">
             {official.map((entry, index) => (
-              <li key={entry.key} className="relative flex gap-3 pb-5 last:pb-0">
+              <li key={entry.key} className="relative flex gap-3 pb-4 last:pb-0">
                 {index < official.length - 1 ? (
                   <span
                     className="absolute left-[7px] top-4 h-[calc(100%-8px)] w-px bg-border"
@@ -56,7 +52,7 @@ export const OfficialTimeline = ({
                   />
                 ) : null}
                 <span className="relative z-[1] mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-primary" />
-                <div className="min-w-0 flex-1 space-y-1">
+                <div className="min-w-0 flex-1 space-y-0.5">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-sm font-medium">{entry.title}</span>
                     {entry.isNew ? <Badge variant="warning">Νέο</Badge> : null}
@@ -141,16 +137,11 @@ export const OfficialTimeline = ({
           <div className="rounded-md border border-dashed border-border/80 bg-muted/15 px-3 py-3">
             <div className="mb-1 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               <Landmark className="h-3.5 w-3.5" aria-hidden />
-              Τι περιμένουμε στη συνέχεια
+              Επόμενο
             </div>
             <div className="text-sm font-medium text-foreground">
               {expectedLabel}
             </div>
-            {expectedDescription ? (
-              <p className="mt-1 text-sm text-muted-foreground">
-                {expectedDescription}
-              </p>
-            ) : null}
           </div>
         ) : null}
       </CardContent>
