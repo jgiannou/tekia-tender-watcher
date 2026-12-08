@@ -1,7 +1,21 @@
 import type { PipelineStage, PrismaClient } from "@prisma/client";
 import { requireOrgMembership } from "../auth/org-context.js";
 import { notFound } from "../errors.js";
+import {
+  resolveInvitationTimingForReq,
+  type InvitationTimingStats,
+} from "./invitation-timing.js";
 import { ensureTenderWorkspace } from "./workspace.js";
+
+export type WorkflowThreadNode = {
+  id: string;
+  kind: "REQ" | "PROC" | "AWRD" | "CONTRACT" | "EXPECTED";
+  labelEl: string;
+  adam: string | null;
+  at: string | null;
+  status: "done" | "current" | "expected";
+  isNew?: boolean;
+};
 
 /**
  * Timeline entries describe facts that already happened. Anything still
@@ -218,6 +232,28 @@ export const getOrganizationTenderWorkflow = async (
       where: { id: input.tenderId },
     });
     if (!tender) throw notFound("tender_not_found");
+    const primaryNode: WorkflowThreadNode = {
+      id: "primary",
+      kind:
+        tender.recordType === "PROC"
+          ? "PROC"
+          : tender.recordType === "AWRD"
+            ? "AWRD"
+            : tender.recordType === "CONTRACT"
+              ? "CONTRACT"
+              : "REQ",
+      labelEl:
+        tender.recordType === "PROC"
+          ? "Πρόσκληση"
+          : tender.recordType === "AWRD"
+            ? "Ανάθεση"
+            : tender.recordType === "CONTRACT"
+              ? "Σύμβαση"
+              : "Αίτημα",
+      adam: tender.referenceNumber,
+      at: (tender.submissionDate ?? tender.firstSeenAt)?.toISOString() ?? null,
+      status: "current",
+    };
     return {
       organizationTender: null,
       tender,
@@ -235,6 +271,8 @@ export const getOrganizationTenderWorkflow = async (
           at: (tender.submissionDate ?? tender.firstSeenAt)?.toISOString() ?? null,
         },
       ],
+      threadGraph: [primaryNode],
+      invitationTiming: null,
       nextAction: resolveNextAction({
         following: false,
         monitoringActive: false,
@@ -400,6 +438,116 @@ export const getOrganizationTenderWorkflow = async (
     recordType: organizationTender.tender.recordType,
   });
 
+  const expectedDevelopment = expectedDevelopmentFor({
+    hasSubmission,
+    hasOutreach,
+    relatedProcCount,
+    recordType: organizationTender.tender.recordType,
+    monitoringActive: organizationTender.monitoringActive,
+    referenceNumber: organizationTender.tender.referenceNumber,
+  });
+
+  const primaryKind =
+    organizationTender.tender.recordType === "PROC"
+      ? "PROC"
+      : organizationTender.tender.recordType === "AWRD"
+        ? "AWRD"
+        : organizationTender.tender.recordType === "CONTRACT"
+          ? "CONTRACT"
+          : "REQ";
+  const threadGraph: WorkflowThreadNode[] = [
+    {
+      id: "primary",
+      kind: primaryKind,
+      labelEl:
+        primaryKind === "PROC"
+          ? "Πρόσκληση"
+          : primaryKind === "AWRD"
+            ? "Ανάθεση"
+            : primaryKind === "CONTRACT"
+              ? "Σύμβαση"
+              : "Αίτημα",
+      adam: organizationTender.tender.referenceNumber,
+      at: (
+        organizationTender.tender.submissionDate ??
+        organizationTender.tender.firstSeenAt
+      )?.toISOString(),
+      status: relatedActs.length === 0 ? "current" : "done",
+    },
+  ];
+  for (const link of relatedActs) {
+    const kind =
+      link.targetTender.recordType === "PROC"
+        ? "PROC"
+        : link.targetTender.recordType === "AWRD"
+          ? "AWRD"
+          : link.targetTender.recordType === "CONTRACT"
+            ? "CONTRACT"
+            : "REQ";
+    threadGraph.push({
+      id: link.id,
+      kind,
+      labelEl:
+        kind === "PROC"
+          ? "Πρόσκληση"
+          : kind === "AWRD"
+            ? "Ανάθεση"
+            : kind === "CONTRACT"
+              ? "Σύμβαση"
+              : "Σχετική πράξη",
+      adam: link.targetTender.referenceNumber,
+      at: (link.targetTender.submissionDate ?? link.createdAt).toISOString(),
+      status: "done",
+      isNew: unreadAttentionTenderIds.has(link.targetTenderId),
+    });
+  }
+  if (
+    expectedDevelopment?.code === "PROC" &&
+    !relatedActs.some((l) => l.targetTender.recordType === "PROC")
+  ) {
+    threadGraph.push({
+      id: "expected-proc",
+      kind: "EXPECTED",
+      labelEl: "Αναμένεται πρόσκληση",
+      adam: null,
+      at: null,
+      status: "expected",
+    });
+    if (threadGraph[0]) threadGraph[0].status = "done";
+  } else if (
+    expectedDevelopment?.code === "AWRD" &&
+    relatedAwardCount === 0
+  ) {
+    threadGraph.push({
+      id: "expected-awrd",
+      kind: "EXPECTED",
+      labelEl: "Αναμένεται ανάθεση",
+      adam: null,
+      at: null,
+      status: "expected",
+    });
+  } else if (threadGraph.length > 0) {
+    const lastDone = [...threadGraph].reverse().find((n) => n.status === "done");
+    if (lastDone && !threadGraph.some((n) => n.status === "expected")) {
+      lastDone.status = "current";
+    }
+  }
+
+  let invitationTiming: InvitationTimingStats | null = null;
+  if (
+    organizationTender.tender.recordType === "REQ" &&
+    relatedProcCount === 0 &&
+    (organizationTender.following || organizationTender.monitoringActive)
+  ) {
+    invitationTiming = await resolveInvitationTimingForReq(prisma, {
+      authority: organizationTender.tender.contractingAuthority,
+      reqStartAt:
+        organizationTender.tender.submissionDate ??
+        organizationTender.tender.firstSeenAt,
+      hasRelatedProc: false,
+    });
+  }
+
   const workspaceDocumentCount = await prisma.tenderWorkspaceDocumentRef.count({
     where: { workspace: { organizationTenderId: organizationTender.id } },
   });
@@ -409,15 +557,10 @@ export const getOrganizationTenderWorkflow = async (
     tender: organizationTender.tender,
     relatedActs,
     timeline,
+    threadGraph,
+    invitationTiming,
     nextAction,
-    expectedDevelopment: expectedDevelopmentFor({
-      hasSubmission,
-      hasOutreach,
-      relatedProcCount,
-      recordType: organizationTender.tender.recordType,
-      monitoringActive: organizationTender.monitoringActive,
-      referenceNumber: organizationTender.tender.referenceNumber,
-    }),
+    expectedDevelopment,
     latestSubmission: organizationTender.submissions[0]
       ? {
           id: organizationTender.submissions[0].id,

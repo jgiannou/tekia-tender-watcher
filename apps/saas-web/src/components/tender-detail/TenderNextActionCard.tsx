@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import type { InvitationTiming } from "@/lib/api";
 import type { TenderPrimaryAction } from "./TenderPrimaryActions";
 
 type TenderNextActionCardProps = {
@@ -8,6 +9,7 @@ type TenderNextActionCardProps = {
   label: string;
   /** Subtle contextual CTA when header already shows the primary action. */
   contextualAction?: TenderPrimaryAction | null;
+  invitationTiming?: InvitationTiming | null;
   busy?: boolean;
   className?: string;
 };
@@ -17,6 +19,7 @@ export const TenderNextActionCard = ({
   title = "Τώρα",
   label,
   contextualAction,
+  invitationTiming,
   busy,
   className,
 }: TenderNextActionCardProps) => (
@@ -33,6 +36,33 @@ export const TenderNextActionCard = ({
       <div className="text-lg font-semibold leading-snug tracking-tight text-foreground sm:text-xl">
         {label}
       </div>
+      {invitationTiming ? (
+        <div className="space-y-1.5 pt-1">
+          <div className="text-sm font-medium text-foreground">
+            Ρολόι πρόσκλησης · {invitationTiming.labelEl}
+          </div>
+          <div className="text-xs text-muted-foreground">
+            {invitationTiming.descriptionEl}
+          </div>
+          {invitationTiming.progress != null ? (
+            <div
+              className="h-1.5 overflow-hidden rounded-full bg-muted"
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(invitationTiming.progress * 100)}
+              aria-label="Πρόοδος στο τυπικό παράθυρο έκδοσης πρόσκλησης"
+            >
+              <div
+                className="h-full rounded-full bg-primary/70"
+                style={{
+                  width: `${Math.round(invitationTiming.progress * 100)}%`,
+                }}
+              />
+            </div>
+          ) : null}
+        </div>
+      ) : null}
       {contextualAction ? (
         <Button
           size="sm"

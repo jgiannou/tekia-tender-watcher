@@ -64,6 +64,11 @@ const ExpiringContractsPage = lazy(() =>
     default: m.ExpiringContractsPage,
   })),
 );
+const BuyerCalendarPage = lazy(() =>
+  import("@/pages/BuyerCalendarPage").then((m) => ({
+    default: m.BuyerCalendarPage,
+  })),
+);
 const SetupPage = lazy(() =>
   import("@/pages/SetupPage").then((m) => ({ default: m.SetupPage })),
 );
@@ -164,6 +169,7 @@ export const App = () => (
             <Route path="documents" element={<DocumentsPage />} />
             <Route path="saved-searches" element={<SavedSearchesPage />} />
             <Route path="expiring-contracts" element={<ExpiringContractsPage />} />
+            <Route path="buyer-calendar" element={<BuyerCalendarPage />} />
             <Route path="notifications" element={<NotificationsPage />} />
             <Route path="subscription" element={<SubscriptionPage />} />
             <Route path="setup" element={<SetupPage />} />

@@ -858,6 +858,11 @@ export const TenderDetailPage = () => {
           label={nextActionLabel}
           busy={busy}
           contextualAction={nextStripAction}
+          invitationTiming={
+            following || workflow?.organizationTender?.monitoringActive
+              ? workflow?.invitationTiming
+              : null
+          }
         />
       ) : null}
 
@@ -865,6 +870,11 @@ export const TenderDetailPage = () => {
         <div className="space-y-4 lg:col-span-2">
           <OfficialTimeline
             entries={timeline}
+            threadGraph={
+              following || workflow?.organizationTender?.monitoringActive
+                ? workflow?.threadGraph
+                : undefined
+            }
             expectedLabel={
               following && expected
                 ? expected.code === "PROC"

@@ -125,6 +125,38 @@ export const attentionEventViewModel = (event: AttentionEvent): AttentionViewMod
     };
   }
 
+  if (event.type === "SILENT_AWARD_MISSED") {
+    const title = (tender.title || meta.tenderTitle || event.title || "Διαγωνισμός").trim();
+    const days =
+      typeof (meta as { daysSinceMatch?: number }).daysSinceMatch === "number"
+        ? (meta as { daysSinceMatch: number }).daysSinceMatch
+        : null;
+    const winner =
+      typeof (meta as { winnerName?: string }).winnerName === "string"
+        ? (meta as { winnerName: string }).winnerName.trim()
+        : "";
+    const relatedRef =
+      typeof (meta as { relatedReferenceNumber?: string }).relatedReferenceNumber ===
+      "string"
+        ? (meta as { relatedReferenceNumber: string }).relatedReferenceNumber
+        : event.relatedTender?.referenceNumber;
+    return {
+      eyebrow: "Κατακυρώθηκε χωρίς εσένα",
+      primary: title,
+      primaryFull: title,
+      secondary: [
+        days != null ? `Το είδες πριν ${days} ημέρες` : null,
+        relatedRef,
+        time,
+      ]
+        .filter(Boolean)
+        .join(" · "),
+      context: winner
+        ? `Ανάδοχος: ${winner} · Δεν το είχες σε παρακολούθηση`
+        : "Το σύστημά σου το είχε βρει ως match — χωρίς παρακολούθηση χάθηκε η εξέλιξη",
+    };
+  }
+
   if (event.type === "SUBMISSION_RECORDED") {
     const title = (tender.title || meta.tenderTitle || "Υποβολή").trim();
     const ref = meta.externalReference?.trim();

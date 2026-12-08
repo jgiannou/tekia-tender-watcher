@@ -68,9 +68,22 @@ export const decideProductEmail = (input: {
     return { allow: true, path: "digest_hours", reason: "deadline_radar" };
   }
 
-  if (input.type === "NEW_OPPORTUNITY") {
+  if (
+    input.type === "NEW_OPPORTUNITY" ||
+    input.type === "SILENT_AWARD_MISSED"
+  ) {
     if (!input.prefs.events.newOpportunity) {
       return { allow: false, reason: "event_pref_off" };
+    }
+    if (input.type === "SILENT_AWARD_MISSED") {
+      // Regret signal: paid plans get digest/immediate; Free stays weekly-only.
+      if (
+        plan.immediateNewOpportunity &&
+        input.prefs.emailDeliveryMode === "IMMEDIATE"
+      ) {
+        return { allow: true, path: "immediate", reason: "silent_award_immediate" };
+      }
+      return { allow: true, path: "digest_hours", reason: "silent_award_digest" };
     }
     if (
       plan.immediateNewOpportunity &&

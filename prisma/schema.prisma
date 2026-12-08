@@ -1087,6 +1087,8 @@ enum AttentionEventType {
   RELATED_CONTRACT_DISCOVERED
   DEADLINE_CHANGED
   DEADLINE_APPROACHING
+  /// Matched earlier, never followed; award/contract appeared on the thread.
+  SILENT_AWARD_MISSED
 }
 
 /// Org-specific "needs attention" fact. System of record for in-app attention.

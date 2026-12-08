@@ -6,6 +6,7 @@ import {
   Binoculars,
   Bookmark,
   Building2,
+  CalendarRange,
   Check,
   ChevronsUpDown,
   FileText,
@@ -72,6 +73,11 @@ const navSections: NavSection[] = [
       { to: "/app/opportunities", label: "Ευκαιρίες", icon: Radar },
       { to: "/app/saved-searches", label: "Αποθηκευμένες αναζητήσεις", icon: Bookmark },
       { to: "/app/expiring-contracts", label: "Συμβάσεις που λήγουν", icon: FileText },
+      {
+        to: "/app/buyer-calendar",
+        label: "Ημερολόγιο αγοραστών",
+        icon: CalendarRange,
+      },
     ],
   },
   {
@@ -93,6 +99,7 @@ const prefetchRoute = (to: string) => {
     "/app/search": () => import("@/pages/SearchPage"),
     "/app/opportunities": () => import("@/pages/OpportunitiesPage"),
     "/app/expiring-contracts": () => import("@/pages/ExpiringContractsPage"),
+    "/app/buyer-calendar": () => import("@/pages/BuyerCalendarPage"),
     "/app/monitoring": () => import("@/pages/MonitoringPage"),
     "/app/submissions": () => import("@/pages/SubmissionsPage"),
     "/app/documents": () => import("@/pages/DocumentsPage"),

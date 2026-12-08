@@ -943,6 +943,17 @@ export const createSaasApp = (deps: SaasAppDeps) => {
     });
   });
 
+  app.get("/api/saas/buyer-calendar", requireSession, async (c) => {
+    const { getBuyerCalendarForOrganization } = await import(
+      "./services/buyer-calendar.js"
+    );
+    const calendar = await getBuyerCalendarForOrganization(deps.prisma, {
+      userId: c.get("userId"),
+      organizationId: resolveOrgId(c),
+    });
+    return c.json({ calendar });
+  });
+
   app.get("/api/saas/watch-profiles", requireSession, async (c) => {
     const profiles = await listWatchProfiles(deps.prisma, {
       userId: c.get("userId"),

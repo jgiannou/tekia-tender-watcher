@@ -906,6 +906,49 @@ export type TenderWorkspaceResponse = {
   documentCount: number;
 };
 
+export type WorkflowThreadNode = {
+  id: string;
+  kind: "REQ" | "PROC" | "AWRD" | "CONTRACT" | "EXPECTED";
+  labelEl: string;
+  adam: string | null;
+  at: string | null;
+  status: "done" | "current" | "expected";
+  isNew?: boolean;
+};
+
+export type InvitationTiming = {
+  sampleCount: number;
+  p50Days: number | null;
+  p20Days: number | null;
+  p80Days: number | null;
+  daysSinceReq: number | null;
+  progress: number | null;
+  labelEl: string;
+  descriptionEl: string;
+};
+
+export type BuyerCalendarMonth = {
+  month: number;
+  labelEl: string;
+  count: number;
+  intensity: number;
+};
+
+export type BuyerCalendarRow = {
+  authority: string;
+  totalActs: number;
+  peakMonths: number[];
+  months: BuyerCalendarMonth[];
+  matchedInOrg: number;
+};
+
+export type BuyerCalendar = {
+  yearsLookback: number;
+  generatedAt: string;
+  buyers: BuyerCalendarRow[];
+  noteEl: string;
+};
+
 export type TenderWorkflow = {
   organizationTender: {
     id: string;
@@ -935,6 +978,8 @@ export type TenderWorkflow = {
     };
   }>;
   timeline: WorkflowTimelineItem[];
+  threadGraph?: WorkflowThreadNode[];
+  invitationTiming?: InvitationTiming | null;
   nextAction: WorkflowNextAction;
   expectedDevelopment: WorkflowExpectedDevelopment;
   outreach: WorkflowOutreach | null;
@@ -2345,6 +2390,10 @@ export const saasApi = {
       matchingReady: boolean;
       matchBasis: "activities" | "watch_profiles" | "both" | "none";
     }>("/api/saas/expiring-contracts", { organizationId }),
+  getBuyerCalendar: (organizationId: string) =>
+    request<{ calendar: BuyerCalendar }>("/api/saas/buyer-calendar", {
+      organizationId,
+    }),
   getIngestStatus: (organizationId: string) =>
     request<IngestStatus>("/api/saas/ingest/status", { organizationId }),
   confirmRelatedAct: (organizationId: string, linkId: string) =>

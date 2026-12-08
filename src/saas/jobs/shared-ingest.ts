@@ -333,6 +333,9 @@ export const runSharedKimdisIngest = async (
     const { monitorTedFollowedNotices } = await import("./monitor-ted-notices.js");
     await monitorTedFollowedNotices(prisma);
     await notifyUrgentDeadlines(prisma);
+    // Matched-but-unfollowed REQs that later got an award/contract.
+    const { detectSilentAwards } = await import("../services/silent-awards.js");
+    await detectSilentAwards(prisma, { lookbackHours: 72, limit: 40 });
     // Pro IMMEDIATE related emails: flush now (not only at digest hours).
     const { flushImmediateRelatedActEmails } = await import(
       "../services/notify.js"

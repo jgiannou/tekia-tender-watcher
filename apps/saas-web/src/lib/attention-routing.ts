@@ -32,7 +32,12 @@ export const attentionEventHref = (event: AttentionEvent): string => {
     return "/app/opportunities";
   }
 
-  if (event.type === "NEW_OPPORTUNITY" || event.type === "SUBMISSION_RECORDED") {
+  if (
+    event.type === "NEW_OPPORTUNITY" ||
+    event.type === "SUBMISSION_RECORDED" ||
+    event.type === "SILENT_AWARD_MISSED"
+  ) {
+    // Silent miss: open the matched REQ so the user can Follow next time.
     const owned = event.organizationTender?.tender;
     const adam = owned?.referenceNumber ?? meta.referenceNumber;
     if (adam) {

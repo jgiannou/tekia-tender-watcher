@@ -3,11 +3,13 @@ import { Landmark } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import type { TenderWorkflow } from "@/lib/api";
+import type { TenderWorkflow, WorkflowThreadNode } from "@/lib/api";
+import { ThreadGraph } from "./ThreadGraph";
 import { formatDateTime } from "./format";
 
 type OfficialTimelineProps = {
   entries: TenderWorkflow["timeline"];
+  threadGraph?: WorkflowThreadNode[];
   expectedLabel?: string | null;
   relatedNeedsReview?: Array<{
     id: string;
@@ -25,6 +27,7 @@ type OfficialTimelineProps = {
 
 export const OfficialTimeline = ({
   entries,
+  threadGraph = [],
   expectedLabel,
   relatedNeedsReview = [],
   busy,
@@ -39,6 +42,7 @@ export const OfficialTimeline = ({
         <CardTitle className="text-base">Επίσημη πορεία</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
+        {threadGraph.length > 0 ? <ThreadGraph nodes={threadGraph} /> : null}
         {official.length === 0 ? (
           <p className="text-sm text-muted-foreground">—</p>
         ) : (
