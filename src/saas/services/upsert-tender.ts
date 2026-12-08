@@ -1,5 +1,6 @@
 import type { PrismaClient, RecordType } from "@prisma/client";
 import { kimdisDateOrNull } from "../kimdis/parse-kimdis-datetime.js";
+import { recordSubmissionToFirstSeenLatency } from "../ops/pipeline-metrics.js";
 import type { KimdisSearchItem } from "./kimdis-search.js";
 import { followTender } from "./follow.js";
 
@@ -13,7 +14,11 @@ export const upsertTenderFromKimdisItem = async (
   const signedDate = kimdisDateOrNull(item.signedDate);
   const finalSubmissionDate = kimdisDateOrNull(item.finalSubmissionDate);
   const contractEndsAt = kimdisDateOrNull(item.contractEndsAt);
-  return prisma.tender.upsert({
+  const existed = await prisma.tender.findUnique({
+    where: { referenceNumber: item.adam },
+    select: { id: true },
+  });
+  const tender = await prisma.tender.upsert({
     where: { referenceNumber: item.adam },
     create: {
       referenceNumber: item.adam,
@@ -67,6 +72,10 @@ export const upsertTenderFromKimdisItem = async (
       lastSeenAt: now,
     },
   });
+  if (!existed && submissionDate) {
+    recordSubmissionToFirstSeenLatency(now.getTime() - submissionDate.getTime());
+  }
+  return tender;
 };
 
 export const followKimdisSearchItem = async (

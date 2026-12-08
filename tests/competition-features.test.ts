@@ -4,7 +4,10 @@ import {
   normalizeRegionCodes,
   toNuts2,
 } from "../src/saas/geo/nuts.js";
-import { extractParticipationChecklist } from "../src/saas/services/participation-checklist.js";
+import {
+  extractParticipationChecklist,
+  isNoiseOtherDocumentLabel,
+} from "../src/saas/services/participation-checklist.js";
 import { buildPriceMemory } from "../src/saas/services/price-memory.js";
 import { expiringWindow } from "../src/saas/services/expiring-contracts.js";
 import { parseDiavgeiaSearch } from "../src/saas/services/diavgeia.js";
@@ -88,6 +91,30 @@ describe("participation checklist", () => {
     expect(checklist.readable).toBe(false);
     expect(checklist.unreadMessage).toMatch(/χειροκίνητα|PDF/i);
     expect(checklist.fields).toEqual([]);
+  });
+
+  it("drops prose fragments that are not document titles", () => {
+    expect(
+      isNoiseOtherDocumentLabel(
+        "και τα παρακάτω δικαιολογητικά, είτε με e-mail (protokolo@dimossithonias.gr), είτε",
+      ),
+    ).toBe(true);
+    expect(isNoiseOtherDocumentLabel("δικαιολογητικά:")).toBe(true);
+    expect(
+      isNoiseOtherDocumentLabel("Υπεύθυνη δήλωση του ν. 1599/1986"),
+    ).toBe(false);
+
+    const checklist = extractParticipationChecklist(`
+      Απαιτείται φορολογική ενημερότητα.
+      δικαιολογητικά:
+      και τα παρακάτω δικαιολογητικά, είτε με e-mail (protokolo@example.gr), είτε
+      Υπεύθυνη δήλωση του ν. 1599/1986
+    `);
+    const otherLabels = checklist.documents
+      .filter((d) => d.key.startsWith("other:"))
+      .map((d) => d.label);
+    expect(otherLabels.some((l) => /παρακάτω/i.test(l))).toBe(false);
+    expect(otherLabels.some((l) => /Υπεύθυνη δήλωση/i.test(l))).toBe(true);
   });
 });
 

@@ -306,8 +306,9 @@ export const runSharedKimdisIngest = async (
     );
     const recent = await fetchRecentActs(kimdis, {
       days: catchUp ? 5 : 2,
-      // Keep normal cycles light; only expand briefly after page-budget exhaustion.
-      pages: catchUp ? 4 : priorExhausted ? 3 : 2,
+      // Keep normal cycles light; expand harder after page-budget exhaustion /
+      // long lag so burst days catch up without a separate worker process.
+      pages: catchUp ? 5 : priorExhausted ? 4 : 2,
       cursorsByType: priorCursors,
     });
     const items = dedupeKimdisItems(recent.items);
@@ -320,6 +321,7 @@ export const runSharedKimdisIngest = async (
       enablePublicUiDiscovery: true,
       maxPublicUiDiscoveries: 2,
       publicUiTimeoutMs: 8_000,
+      preferPriorityPublicUi: true,
     });
     const { discoverOpportunityRelatedProcs } = await import(
       "./discover-opportunity-related-procs.js"
@@ -331,6 +333,11 @@ export const runSharedKimdisIngest = async (
     const { monitorTedFollowedNotices } = await import("./monitor-ted-notices.js");
     await monitorTedFollowedNotices(prisma);
     await notifyUrgentDeadlines(prisma);
+    // Pro IMMEDIATE related emails: flush now (not only at digest hours).
+    const { flushImmediateRelatedActEmails } = await import(
+      "../services/notify.js"
+    );
+    await flushImmediateRelatedActEmails(prisma);
     await persistCheckpoints(
       prisma,
       recent.checkpoints,

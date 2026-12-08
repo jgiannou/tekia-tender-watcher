@@ -1,6 +1,7 @@
 import type { PrismaClient } from "@prisma/client";
 import type { KimdisClient } from "../../kimdis/client.js";
 import {
+  flushImmediateRelatedActEmails,
   flushOpportunityEmailDigests,
   flushRelatedActEmailDigests,
 } from "../services/notify.js";
@@ -28,6 +29,7 @@ export const runHourlyNotificationWave = async (
   scans: Awaited<ReturnType<typeof runPeriodicWatchProfileScans>>;
   opportunityFlush: Awaited<ReturnType<typeof flushOpportunityEmailDigests>>;
   relatedFlush: Awaited<ReturnType<typeof flushRelatedActEmailDigests>>;
+  immediateRelatedFlush: Awaited<ReturnType<typeof flushImmediateRelatedActEmails>>;
   deadlineRadar: Awaited<ReturnType<typeof runDeadlineRadarForOrganizations>>;
   promotions: Awaited<ReturnType<typeof processPromotionLifecycleEmails>>;
 }> => {
@@ -45,14 +47,19 @@ export const runHourlyNotificationWave = async (
     enablePublicUiDiscovery: true,
     maxPublicUiDiscoveries: 5,
     publicUiTimeoutMs: 8_000,
+    preferPriorityPublicUi: true,
   });
 
   const opportunityFlush = await flushOpportunityEmailDigests(prisma, {
     organizationIds: dueOrgIds,
   });
 
+  // Pro IMMEDIATE related: all such orgs (not only digest-hour due).
+  const immediateRelatedFlush = await flushImmediateRelatedActEmails(prisma);
+  // Digest related: only orgs due this hour.
   const relatedFlush = await flushRelatedActEmailDigests(prisma, {
     organizationIds: dueOrgIds,
+    modes: ["DIGEST"],
   });
 
   const deadlineRadar = await runDeadlineRadarForOrganizations(
@@ -68,6 +75,7 @@ export const runHourlyNotificationWave = async (
     scans,
     opportunityFlush,
     relatedFlush,
+    immediateRelatedFlush,
     deadlineRadar,
     promotions,
   };

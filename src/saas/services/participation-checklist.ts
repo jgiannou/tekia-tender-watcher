@@ -257,6 +257,24 @@ const docStatus = (
   return citation ? "needs_review" : "probable_match";
 };
 
+/** Drop prose fragments that matched keywords but are not document titles. */
+export const isNoiseOtherDocumentLabel = (line: string): boolean => {
+  const t = line.trim().replace(/\s+/g, " ");
+  if (t.length < 12 || t.length > 120) return true;
+  if (/[:·]\s*$/.test(t)) return true;
+  if (/\bείτε\s*$/i.test(t)) return true;
+  if (/τα\s+παρακάτω/i.test(t)) return true;
+  if (/τα\s+ακ[οό]λουθα/i.test(t)) return true;
+  if (/^δικαιολογητικ[άαη]\s*:?\s*$/i.test(t)) return true;
+  if (/^(και|ή|είτε|οπο[ίι]α|οπο[ίι]ο|που)\b/i.test(t) && t.length < 90) {
+    return true;
+  }
+  // Mid-sentence email / channel instructions, not a named δικαιολογητικό.
+  if (/@[\w.-]+\.\w+/i.test(t) && /δικαιολογητικ/i.test(t)) return true;
+  if (/με\s+e-?mail/i.test(t) && /δικαιολογητικ/i.test(t)) return true;
+  return false;
+};
+
 const extractOtherDocuments = (
   text: string,
   pages: Array<{ page: number; text: string }>,
@@ -265,10 +283,11 @@ const extractOtherDocuments = (
     .split(/\n+/)
     .map((line) => line.trim())
     .filter((line) => line.length > 8 && line.length < 180);
-  const hits = lines.filter((line) =>
-    /δικαιολογητικ|υπε[υύ]θυν[ηή]\s+δ[ηή]λωση|πιστοποιητικ[οό]|εγγυητικ/i.test(
-      line,
-    ),
+  const hits = lines.filter(
+    (line) =>
+      /δικαιολογητικ|υπε[υύ]θυν[ηή]\s+δ[ηή]λωση|πιστοποιητικ[οό]|εγγυητικ/i.test(
+        line,
+      ) && !isNoiseOtherDocumentLabel(line),
   );
   return [...new Set(hits)].slice(0, 12).map((label) => ({
     label,

@@ -5,17 +5,22 @@ import {
   resolveSaasAppUrl,
   sendMail,
 } from "../mail/mail.js";
-import { entitlementsForPlanKey } from "../plans/catalog.js";
+import {
+  entitlementsForPlanKey,
+  HIGH_MATCH_SCORE_THRESHOLD,
+} from "../plans/catalog.js";
 import {
   enqueueSaasJob,
   SAAS_JOB_TYPES,
 } from "../jobs/outbox.js";
+import { signalOutboxWake } from "../jobs/outbox-wake.js";
 import { athensDateKey, athensHourKey } from "./digest-hours.js";
 import {
   decideProductEmail,
   isRelatedAttentionType,
   planAllowsDailyProductEmail,
 } from "./email-channel-policy.js";
+import { OUTBOX_PRIORITY } from "./notification-urgency.js";
 import { normalizeNotifications } from "./org-settings.js";
 import { queueAttentionPush } from "./push.js";
 import { queueAttentionSlack } from "./slack-delivery.js";
@@ -447,10 +452,18 @@ export const deliverAttentionEmail = async (
 export type FlushRelatedActModes = Array<"DIGEST" | "IMMEDIATE">;
 
 /**
+ * Flush Pro IMMEDIATE related-act emails after a discovery wave (ingest / Hot Watch).
+ * Does not wait for digest hours. Coalesces per org in this call.
+ */
+export const flushImmediateRelatedActEmails = async (
+  prisma: PrismaClient,
+): Promise<{ orgs: number; events: number; sent: number; skipped: number }> =>
+  flushRelatedActEmailDigests(prisma, { modes: ["IMMEDIATE"] });
+
+/**
  * Group pending related-act / deadline updates into ONE email per organization.
- * - DIGEST (Basic/Trial): call at 08:00 & 18:00 Europe/Athens.
- * - IMMEDIATE (Pro): call after each monitor wave so Pro still gets sooner notice,
- *   but never N separate emails for N events in the same batch.
+ * - DIGEST (Basic/Trial): call at digest hours via hourly wave.
+ * - IMMEDIATE (Pro): call after each monitor/ingest wave via flushImmediateRelatedActEmails.
  */
 export const flushRelatedActEmailDigests = async (
   prisma: PrismaClient,
@@ -846,17 +859,27 @@ export const queueAttentionEmail = (
       select: { id: true, organizationId: true, type: true, metadata: true },
     });
     if (!event) return;
-    // Related + opportunity digests are coalesced in the hourly wave.
+    // Related coalesces via flushImmediateRelatedActEmails / digest wave.
     if (isRelatedAttentionType(event.type) || event.type === "OPPORTUNITY_DIGEST") {
       return;
     }
+    const score = metaNumber(asMeta(event.metadata), "score");
+    const highMatch =
+      event.type === "NEW_OPPORTUNITY" &&
+      score != null &&
+      score >= HIGH_MATCH_SCORE_THRESHOLD;
     await enqueueSaasJob(prisma, {
       type: SAAS_JOB_TYPES.attentionEmail,
       deliveryKey: `EMAIL:${event.id}`,
       organizationId: event.organizationId,
       payload: { attentionEventId: event.id },
-      priority: 50,
+      priority: highMatch
+        ? OUTBOX_PRIORITY.IMMEDIATE_HIGH_MATCH
+        : OUTBOX_PRIORITY.NORMAL_NEW_OPPORTUNITY,
     });
+    if (highMatch) {
+      signalOutboxWake({ reason: "email_high_match_opportunity" });
+    }
   })().catch((error) => {
     console.error(
       "[email] queueAttentionEmail enqueue:",

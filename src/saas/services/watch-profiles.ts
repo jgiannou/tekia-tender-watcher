@@ -975,6 +975,22 @@ const ensureNewOpportunityAttention = async (
       },
     });
     await pruneAttentionEventsForOrg(prisma, input.organizationId);
+    try {
+      const { recordFirstSeenToAttentionLatency } = await import(
+        "../ops/pipeline-metrics.js"
+      );
+      const tenderRow = await prisma.tender.findUnique({
+        where: { id: input.tenderId },
+        select: { firstSeenAt: true },
+      });
+      if (tenderRow?.firstSeenAt) {
+        recordFirstSeenToAttentionLatency(
+          Date.now() - tenderRow.firstSeenAt.getTime(),
+        );
+      }
+    } catch {
+      /* metrics must never block attention */
+    }
     queueAttentionEmail(prisma, event.id);
     return event;
   } catch (error) {

@@ -75,13 +75,24 @@ export const runPriorityHotWatch = async (
       // Hot path: local/canonical relations only.
       // Public UI scraping stays on the shared ingest cycle — doing it every
       // minute saturates the API process and makes the app feel frozen.
+      // Local relations always; tiny public-UI budget only for Priority REQs
+      // (Open Data often lags targeted invitations). Cap stays 1 to protect API.
       const result = await monitorFollowedThreads(prisma, {
         enableLocalDiscovery: true,
-        enablePublicUiDiscovery: false,
+        enablePublicUiDiscovery: true,
+        maxPublicUiDiscoveries: 1,
+        publicUiTimeoutMs: 8_000,
+        preferPriorityPublicUi: true,
         sourceTenderIds: tenderIds,
       });
       relatedLinksUpserted = result.relatedLinksUpserted;
       attentionEventsCreated = result.attentionEventsCreated;
+      if (attentionEventsCreated > 0) {
+        const { flushImmediateRelatedActEmails } = await import(
+          "../services/notify.js"
+        );
+        await flushImmediateRelatedActEmails(prisma);
+      }
     }
 
     const nextAt = new Date(now.getTime() + PRIORITY_CHECK_INTERVAL_MS);

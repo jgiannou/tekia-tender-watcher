@@ -94,6 +94,11 @@ export const monitorFollowedThreads = async (
     discoverFromPublicUi?: typeof discoverRelatedProcsFromPublicUi;
     /** Restrict to these canonical source tender IDs (Hot Watch batching). */
     sourceTenderIds?: string[];
+    /**
+     * When true (default for capped public-UI paths), scrape PRIORITY monitors
+     * before NORMAL so the tiny budget hits paid/urgent threads first.
+     */
+    preferPriorityPublicUi?: boolean;
   },
 ): Promise<MonitorFollowedThreadsResult> => {
   const enableLocalDiscovery = options?.enableLocalDiscovery !== false;
@@ -108,6 +113,7 @@ export const monitorFollowedThreads = async (
     1_000,
     Math.min(options?.publicUiTimeoutMs ?? 8_000, 20_000),
   );
+  const preferPriorityPublicUi = options?.preferPriorityPublicUi !== false;
   const discoverFromPublicUi =
     options?.discoverFromPublicUi ?? discoverRelatedProcsFromPublicUi;
   const active = await prisma.organizationTender.findMany({
@@ -129,16 +135,19 @@ export const monitorFollowedThreads = async (
     },
   });
 
+  // Only true Pro Priority rows — NORMAL is always set and must not win the queue.
   const prioritySourceIds = new Set(
     active
-      .filter((row) => Boolean(row.monitoringPriority))
+      .filter((row) => row.monitoringPriority === "PRIORITY")
       .map((row) => row.tenderId),
   );
   const sourceIds = [...new Set(active.map((row) => row.tenderId))].sort(
     (a, b) => {
+      if (!preferPriorityPublicUi) return a.localeCompare(b);
       const ap = prioritySourceIds.has(a) ? 0 : 1;
       const bp = prioritySourceIds.has(b) ? 0 : 1;
-      return ap - bp;
+      if (ap !== bp) return ap - bp;
+      return a.localeCompare(b);
     },
   );
   const now = new Date();

@@ -54,6 +54,62 @@ export const __resetPdfExtractTimingForTests = (): void => {
   pdfTimings.byStatus = {};
 };
 
+/** Rolling in-process discovery latency samples (ms). */
+type LatencyRing = {
+  values: number[];
+  max: number;
+};
+
+const LATENCY_RING_MAX = 250;
+const submissionToFirstSeen: LatencyRing = { values: [], max: LATENCY_RING_MAX };
+const firstSeenToAttention: LatencyRing = { values: [], max: LATENCY_RING_MAX };
+
+const pushLatency = (ring: LatencyRing, ms: number): void => {
+  const value = Math.max(0, Math.round(ms));
+  ring.values.push(value);
+  if (ring.values.length > ring.max) ring.values.shift();
+};
+
+const percentileMs = (values: number[], p: number): number | null => {
+  if (values.length === 0) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const idx = Math.min(
+    sorted.length - 1,
+    Math.max(0, Math.ceil((p / 100) * sorted.length) - 1),
+  );
+  return sorted[idx] ?? null;
+};
+
+const summarizeLatency = (ring: LatencyRing) => ({
+  sampleCount: ring.values.length,
+  p50Ms: percentileMs(ring.values, 50),
+  p95Ms: percentileMs(ring.values, 95),
+  maxMs: ring.values.length ? Math.max(...ring.values) : null,
+});
+
+/** KIMDIS submissionDate → Tender.firstSeenAt (new rows only). */
+export const recordSubmissionToFirstSeenLatency = (latencyMs: number): void => {
+  pushLatency(submissionToFirstSeen, latencyMs);
+};
+
+/** Tender.firstSeenAt → NEW_OPPORTUNITY AttentionEvent. */
+export const recordFirstSeenToAttentionLatency = (latencyMs: number): void => {
+  pushLatency(firstSeenToAttention, latencyMs);
+};
+
+export const getDiscoveryLatencyMetrics = () => ({
+  submissionToFirstSeen: summarizeLatency(submissionToFirstSeen),
+  firstSeenToAttention: summarizeLatency(firstSeenToAttention),
+  sloEl:
+    "Στόχος προϊόντος: Open Data → in-app ≤5 λεπτά (firstSeen→attention). Το submission→firstSeen περιλαμβάνει και lag του ΚΗΜΔΗΣ Open Data.",
+});
+
+/** Test-only reset. */
+export const __resetDiscoveryLatencyForTests = (): void => {
+  submissionToFirstSeen.values = [];
+  firstSeenToAttention.values = [];
+};
+
 const countBy = <T extends string>(
   rows: Array<{ key: T; _count: { _all: number } }>,
 ): Record<string, number> => {
@@ -108,6 +164,7 @@ export type PipelineMetrics = {
     process: ReturnType<typeof getPdfExtractTimingMetrics>;
     tendersByPdfStatus: Record<string, number>;
   };
+  discoveryLatency: ReturnType<typeof getDiscoveryLatencyMetrics>;
 };
 
 export const collectPipelineMetrics = async (
@@ -283,6 +340,20 @@ export const collectPipelineMetrics = async (
     });
   }
 
+  const discoveryLatency = getDiscoveryLatencyMetrics();
+  const attentionP95 = discoveryLatency.firstSeenToAttention.p95Ms;
+  if (
+    attentionP95 != null &&
+    discoveryLatency.firstSeenToAttention.sampleCount >= 10 &&
+    attentionP95 > 5 * 60 * 1000
+  ) {
+    alerts.push({
+      level: "warn",
+      code: "discovery_attention_slo",
+      messageEl: `p95 firstSeen→ειδοποίηση ${Math.round(attentionP95 / 1000)}s (στόχος ≤300s).`,
+    });
+  }
+
   return {
     generatedAt: new Date().toISOString(),
     alerts,
@@ -331,6 +402,7 @@ export const collectPipelineMetrics = async (
       process: getPdfExtractTimingMetrics(),
       tendersByPdfStatus,
     },
+    discoveryLatency,
   };
 };
 
