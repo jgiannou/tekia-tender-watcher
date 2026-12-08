@@ -48,6 +48,8 @@ export const attentionTitleFor = (
       return "Αλλαγή προθεσμίας σε αίτημα που παρακολουθείτε";
     case "DEADLINE_APPROACHING":
       return "Επερχόμενη προθεσμία σε διαγωνισμό που παρακολουθείτε";
+    case "SILENT_AWARD_MISSED":
+      return "Κατακυρώθηκε χωρίς εσένα — το είχες δει ως match";
     default:
       return "Νέα εξέλιξη σε διαγωνισμό που παρακολουθείτε";
   }

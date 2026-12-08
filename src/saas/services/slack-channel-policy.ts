@@ -22,7 +22,11 @@ export type SlackPrefKind =
 export const slackPrefKindForAttentionType = (
   type: AttentionEventType,
 ): SlackPrefKind | null => {
-  if (type === "NEW_OPPORTUNITY" || type === "OPPORTUNITY_DIGEST") {
+  if (
+    type === "NEW_OPPORTUNITY" ||
+    type === "OPPORTUNITY_DIGEST" ||
+    type === "SILENT_AWARD_MISSED"
+  ) {
     return "newOpportunity";
   }
   if (RELATED_TYPES.has(type)) return "relatedActOnFollowed";

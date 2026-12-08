@@ -50,6 +50,9 @@ export const resolveNotificationUrgency = (
   ) {
     return "IMPORTANT";
   }
+  if (input.type === "SILENT_AWARD_MISSED") {
+    return "IMPORTANT";
+  }
   if (
     input.type === "NEW_OPPORTUNITY" &&
     input.planImmediateNewOpportunity &&

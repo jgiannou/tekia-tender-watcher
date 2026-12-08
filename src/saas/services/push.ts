@@ -20,7 +20,11 @@ const eventPrefEnabled = (
     deadlineRadar: boolean;
   },
 ): boolean => {
-  if (type === "NEW_OPPORTUNITY" || type === "OPPORTUNITY_DIGEST") {
+  if (
+    type === "NEW_OPPORTUNITY" ||
+    type === "OPPORTUNITY_DIGEST" ||
+    type === "SILENT_AWARD_MISSED"
+  ) {
     return events.newOpportunity;
   }
   if (
@@ -42,6 +46,9 @@ const eventPrefEnabled = (
 const bodyForEvent = (title: string, type: AttentionEventType): string => {
   if (type === "NEW_OPPORTUNITY" || type === "OPPORTUNITY_DIGEST") {
     return "Νέα ευκαιρία στο inbox σας.";
+  }
+  if (type === "SILENT_AWARD_MISSED") {
+    return "Κατακυρώθηκε διαγωνισμός που είχατε δει ως match, χωρίς παρακολούθηση.";
   }
   if (type === "DEADLINE_CHANGED" && title.trim()) {
     return title.trim();
