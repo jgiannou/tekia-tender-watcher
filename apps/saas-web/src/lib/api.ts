@@ -1296,7 +1296,7 @@ const composeOverviewFromEndpoints = async (
 
 export type KimdisSearchItem = {
   adam: string;
-  recordType: "REQ" | "PROC";
+  recordType: "REQ" | "PROC" | "AWRD" | "CONTRACT";
   title: string;
   contractingAuthority: string;
   description?: string;
@@ -2175,7 +2175,7 @@ export const saasApi = {
     }),
   getKimdisRecord: (
     organizationId: string,
-    recordType: "REQ" | "PROC",
+    recordType: "REQ" | "PROC" | "AWRD" | "CONTRACT",
     adam: string,
   ) =>
     request<{

@@ -85,7 +85,13 @@ export const OfficialTimeline = ({
             <div className="text-sm font-medium">Πιθανές σχετικές δημοσιεύσεις</div>
             {relatedNeedsReview.map((link) => {
               const type =
-                link.targetTender.recordType === "PROC" ? "PROC" : "REQ";
+                link.targetTender.recordType === "PROC"
+                  ? "PROC"
+                  : link.targetTender.recordType === "AWRD"
+                    ? "AWRD"
+                    : link.targetTender.recordType === "CONTRACT"
+                      ? "CONTRACT"
+                      : "REQ";
               return (
                 <div
                   key={link.id}

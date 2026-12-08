@@ -1,7 +1,13 @@
 import type { AttentionEvent } from "@/lib/api";
 
 const tenderHref = (recordType: string | undefined, referenceNumber: string) => {
-  const type = recordType === "PROC" || recordType === "REQ" ? recordType : "REQ";
+  const type =
+    recordType === "PROC" ||
+    recordType === "REQ" ||
+    recordType === "AWRD" ||
+    recordType === "CONTRACT"
+      ? recordType
+      : "REQ";
   return `/app/tenders/${type}/${encodeURIComponent(referenceNumber)}`;
 };
 

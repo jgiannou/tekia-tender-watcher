@@ -68,7 +68,12 @@ export const TenderDetailPage = () => {
   const { setViewingFollowedTender } = useTenderNav();
   const { recordType: recordTypeParam, adam: adamParam } = useParams();
   const recordType =
-    recordTypeParam === "PROC" || recordTypeParam === "REQ" ? recordTypeParam : null;
+    recordTypeParam === "PROC" ||
+    recordTypeParam === "REQ" ||
+    recordTypeParam === "AWRD" ||
+    recordTypeParam === "CONTRACT"
+      ? recordTypeParam
+      : null;
   const adam = adamParam ? decodeURIComponent(adamParam) : "";
 
   const [loading, setLoading] = useState(true);
@@ -658,7 +663,7 @@ export const TenderDetailPage = () => {
     return (
       <EmptyState
         title="Μη έγκυρη διεύθυνση"
-        description="Απαιτείται τύπος πράξης (REQ/PROC) και ΑΔΑΜ."
+        description="Απαιτείται τύπος πράξης (REQ/PROC/AWRD/CONTRACT) και ΑΔΑΜ."
       />
     );
   }
@@ -797,10 +802,17 @@ export const TenderDetailPage = () => {
             href: item.officialPdfUrl || item.publicKimdisUrl,
           }
         : null
-      : {
-          label: "Προβολή PDF",
-          onClick: () => setPdfOpen(true),
-        };
+      : item.recordType === "REQ" || item.recordType === "PROC"
+        ? {
+            label: "Προβολή PDF",
+            onClick: () => setPdfOpen(true),
+          }
+        : item.publicKimdisUrl
+          ? {
+              label: "Άνοιγμα στο ΚΗΜΔΗΣ",
+              href: item.publicKimdisUrl,
+            }
+          : null;
 
   const driveCreate =
     googleView?.drive.featureAvailable &&
@@ -1090,15 +1102,17 @@ export const TenderDetailPage = () => {
         </div>
       </div>
 
-      <PdfPreviewModal
-        open={pdfOpen}
-        onOpenChange={setPdfOpen}
-        organizationId={activeOrganization.id}
-        recordType={item.recordType}
-        adam={item.adam}
-        title={item.title}
-        officialUrl={item.publicKimdisUrl}
-      />
+      {item.recordType === "REQ" || item.recordType === "PROC" ? (
+        <PdfPreviewModal
+          open={pdfOpen}
+          onOpenChange={setPdfOpen}
+          organizationId={activeOrganization.id}
+          recordType={item.recordType}
+          adam={item.adam}
+          title={item.title}
+          officialUrl={item.publicKimdisUrl}
+        />
+      ) : null}
 
       {googleView?.drive.featureAvailable &&
       googleView.drive.entitled &&

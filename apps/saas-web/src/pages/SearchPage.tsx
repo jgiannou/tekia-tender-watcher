@@ -1491,10 +1491,15 @@ export const SearchPage = () => {
           ) : null}
 
           <PdfPreviewModal
-            open={Boolean(selected)}
+            open={Boolean(
+              selected &&
+                (selected.recordType === "REQ" || selected.recordType === "PROC"),
+            )}
             onOpenChange={(open) => !open && setSelected(null)}
             organizationId={activeOrganization.id}
-            recordType={selected?.recordType ?? "REQ"}
+            recordType={
+              selected?.recordType === "PROC" ? "PROC" : "REQ"
+            }
             adam={selected?.adam ?? ""}
             title={selected?.title}
             officialUrl={selected?.publicKimdisUrl}

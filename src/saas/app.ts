@@ -772,7 +772,9 @@ export const createSaasApp = (deps: SaasAppDeps) => {
         c.get("userId"),
         resolveOrgId(c),
       );
-      const recordType = z.enum(["REQ", "PROC"]).parse(c.req.param("recordType"));
+      const recordType = z
+        .enum(["REQ", "PROC", "AWRD", "CONTRACT"])
+        .parse(c.req.param("recordType"));
       const adam = decodeURIComponent(c.req.param("adam"));
 
       // TED notices use the same detail route shape as KIMDIS PROC pages.

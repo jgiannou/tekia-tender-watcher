@@ -945,7 +945,7 @@ const enrichStandardResult = async (
  */
 export const getKimdisRecordByAdam = async (
   kimdis: KimdisClient,
-  input: { recordType: RecordType; adam: string },
+  input: { recordType: "REQ" | "PROC" | "AWRD" | "CONTRACT"; adam: string },
   options?: { prisma?: PrismaClient },
 ): Promise<KimdisSearchItem | null> => {
   const parsed = parseKimdisAdamInput(input.adam);
@@ -967,13 +967,15 @@ export const getKimdisRecordByAdam = async (
     ) {
       return kimdisItemFromTender(local);
     }
-    const localType =
-      local.recordType === "PROC"
-        ? "PROC"
-        : local.recordType === "REQ"
-          ? "REQ"
-          : null;
-    if (localType && localType !== input.recordType) return null;
+    if (
+      (local.recordType === "REQ" ||
+        local.recordType === "PROC" ||
+        local.recordType === "AWRD" ||
+        local.recordType === "CONTRACT") &&
+      local.recordType !== input.recordType
+    ) {
+      return null;
+    }
     return kimdisItemFromTender(local);
   };
 
@@ -988,6 +990,14 @@ export const getKimdisRecordByAdam = async (
     }
     // Prefer DB when we already have Περιληπτική περιγραφή.
     if (fromDb.description?.trim()) return fromDb;
+    // Award/contract detail pages are DB-backed (ingest); no Open Data family search.
+    if (input.recordType === "AWRD" || input.recordType === "CONTRACT") {
+      return fromDb;
+    }
+  }
+
+  if (input.recordType === "AWRD" || input.recordType === "CONTRACT") {
+    return fromDb;
   }
 
   try {
