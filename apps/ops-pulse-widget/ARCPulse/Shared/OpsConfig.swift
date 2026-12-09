@@ -3,7 +3,7 @@ import Foundation
 enum OpsConfig {
   /// Personal Team requires `group.<TEAM_ID>.…` — free Apple IDs reject custom group.* names for extensions.
   static let appGroupId = "group.37ZNXDS49B.arc.tenders.pulse"
-  static let defaultApiUrl = "http://gfjv662rudc5mhwwyvj2zcvh.169.58.65.199.sslip.io"
+  static let defaultApiUrl = "https://arc-tenders.tekia.gr"
 
   private static let apiUrlKey = "apiUrl"
   private static let tokenKey = "adminToken"

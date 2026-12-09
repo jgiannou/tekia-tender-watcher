@@ -284,7 +284,9 @@ export const ENV_PRESETS: EnvPreset[] = [
   {
     id: "prod",
     label: "Prod",
-    apiUrl: "http://gfjv662rudc5mhwwyvj2zcvh.169.58.65.199.sslip.io",
+    // Same public origin as the app — nginx proxies /admin/* → saas-api.
+    // Do not use Coolify sslip hostnames; they rotate and 404.
+    apiUrl: "https://arc-tenders.tekia.gr",
     appUrl: "https://arc-tenders.tekia.gr",
   },
   {

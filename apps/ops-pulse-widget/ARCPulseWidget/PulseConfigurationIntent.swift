@@ -7,7 +7,7 @@ struct PulseConfigurationIntent: WidgetConfigurationIntent {
 
   @Parameter(
     title: "API base URL",
-    default: "http://gfjv662rudc5mhwwyvj2zcvh.169.58.65.199.sslip.io"
+    default: "https://arc-tenders.tekia.gr"
   )
   var apiUrl: String
 

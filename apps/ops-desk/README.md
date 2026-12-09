@@ -21,9 +21,10 @@ npm run dev                 # browser → http://127.0.0.1:5190
 
 Connection sidebar:
 
-- **Prod** API → Coolify sslip host for `saas-api`
+- **Prod** API → `https://arc-tenders.tekia.gr` (nginx proxies `/admin/*` → `saas-api`)
 - **Local** → `http://127.0.0.1:3000`
 - Paste Coolify `ADMIN_TOKEN`, then **Save**
+- Do **not** use Coolify sslip hostnames — they rotate and return Apache 404
 
 ## Mac app
 

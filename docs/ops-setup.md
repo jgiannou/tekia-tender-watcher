@@ -468,6 +468,7 @@ curl -fsSI https://arc-tenders.tekia.gr/ | head
 | Migrations fail on boot | Λάθος `DATABASE_URL` / DB όχι στο ίδιο network |
 | Χάνονται uploads | Δεν έχεις volume στο `/app/storage` |
 | Χρησιμοποιήθηκε root `Dockerfile` | Ξαναστήσε με `Dockerfile.saas-api` |
+| Ops Desk «Unhealthy» + Apache HTML 404 | Παλιό Coolify sslip URL. Prod API = `https://arc-tenders.tekia.gr` (nginx `/admin/*`). Redeploy **saas-web**. |
 
 ---
 
